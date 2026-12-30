@@ -1,6 +1,6 @@
 # FPGA Music Visualizer
 
-**Music in, 64 dancing bars out. All in hardware: no processor, no software.**
+**Music in, 64 dancing bars out. Designed as a pure hardware circuit, with no processor and no code running on the chip.**
 
 <p align="center">
   <img src="images/fire-bars.gif" alt="64 fire-coloured bars moving to music, with white peak markers" width="640">
@@ -19,7 +19,7 @@ A live spectrum visualizer for a Basys 3 FPGA board. Audio is split into frequen
 
 Low notes are on the left and high notes on the right. Taller bars are louder, and the white markers show recent peaks.
 
-**The display works in simulation.** The FFT is next, and the design has not run on a real board yet.
+**The display works in simulation.** The FFT is in progress: an [8-point version](fft_steps) works in simulation, and the full 1,024-point one is next. The design has not run on a real board yet.
 
 ## How it works
 
@@ -73,6 +73,7 @@ ghdl -r --std=08 bar_display_tb -gN_FRAMES=4
 ## Roadmap
 
 - [x] Bar display, in simulation
+- [x] [8-point practice FFT](fft_steps), in simulation
 - [ ] 1,024-point FFT, in simulation
 - [ ] Buffer, window and bar heights
 - [ ] Meet timing at 100 MHz
