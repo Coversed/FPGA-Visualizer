@@ -2,3 +2,13 @@ reference_solution/
 preview.gif
 quick_sim/
 visualiser/
+
+# Simulator leftovers
+xsim.dir/
+.Xil/
+*.log
+*.jou
+*.pb
+*.wdb
+build.txt
+result.txt
