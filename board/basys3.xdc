@@ -19,5 +19,20 @@ set_property -dict { PACKAGE_PIN J18 IOSTANDARD LVCMOS33 } [get_ports {vga_blue[
 set_property -dict { PACKAGE_PIN P19 IOSTANDARD LVCMOS33 } [get_ports vga_hsync]
 set_property -dict { PACKAGE_PIN R19 IOSTANDARD LVCMOS33 } [get_ports vga_vsync]
 
+# Switch SW0
+set_property -dict { PACKAGE_PIN V17 IOSTANDARD LVCMOS33 } [get_ports use_audio]
+
+# Pmod I2S2 audio adapter, plugged into socket JA
+set_property -dict { PACKAGE_PIN J1 IOSTANDARD LVCMOS33 } [get_ports spk_mclk]
+set_property -dict { PACKAGE_PIN L2 IOSTANDARD LVCMOS33 } [get_ports spk_lrck]
+set_property -dict { PACKAGE_PIN J2 IOSTANDARD LVCMOS33 } [get_ports spk_sclk]
+set_property -dict { PACKAGE_PIN G2 IOSTANDARD LVCMOS33 } [get_ports spk_data]
+set_property -dict { PACKAGE_PIN H1 IOSTANDARD LVCMOS33 } [get_ports in_mclk]
+set_property -dict { PACKAGE_PIN K2 IOSTANDARD LVCMOS33 } [get_ports in_lrck]
+set_property -dict { PACKAGE_PIN H2 IOSTANDARD LVCMOS33 } [get_ports in_sclk]
+set_property -dict { PACKAGE_PIN G3 IOSTANDARD LVCMOS33 } [get_ports in_data]
+# Keeps the data pin quiet when no adapter is plugged in.
+set_property PULLDOWN true [get_ports in_data]
+
 set_property CFGBVS VCCO [current_design]
 set_property CONFIG_VOLTAGE 3.3 [current_design]

@@ -1,7 +1,7 @@
 # Builds the design for the real chip, then prints how big and how fast it is.
 set here [file dirname [file normalize [info script]]]
 set rtl [file join $here .. rtl]
-foreach f {twiddle_pkg hann_pkg bar_edges_pkg sample_buffer window fft magnitude bar_groups bar_height bar_motion visualiser vga_sync bar_display test_sound top_basys3} {
+foreach f {twiddle_pkg hann_pkg bar_edges_pkg sample_buffer window fft magnitude bar_groups bar_height bar_motion steady_bars visualiser vga_sync bar_display test_sound i2s_audio top_basys3} {
     read_vhdl [file join $rtl $f.vhd]
 }
 read_xdc [file join $here basys3.xdc]
