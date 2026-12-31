@@ -12,6 +12,7 @@
   h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
   h2 { font-size: 19px; margin: 36px 0 8px; }
   p { margin: 0 0 12px; max-width: 68ch; }
+  ul { margin: 0 0 12px; padding-left: 22px; max-width: 68ch; }
   a { color: var(--hot); }
   .quiet { color: var(--quiet); }
   #screen { margin: 20px 0 12px; border: 1px solid var(--line); background: #000; }
@@ -19,11 +20,21 @@
   #screen:fullscreen { display: grid; place-items: center; border: 0; margin: 0; }
   #screen:fullscreen canvas { width: min(100vw, 133.33vh); }
   .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  button, select, .file { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  button, .file { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
     border-radius: 6px; padding: 9px 14px; cursor: pointer; }
-  button:hover, .file:hover, select:hover { border-color: var(--hot); }
-  button:focus-visible, select:focus-visible, input:focus-visible, .file:focus-within { outline: 2px solid var(--hot); outline-offset: 2px; }
+  button:hover, .file:hover { border-color: var(--hot); }
+  button:focus-visible, input:focus-visible, .file:focus-within { outline: 2px solid var(--hot); outline-offset: 2px; }
   button.main { background: var(--hot); border-color: var(--hot); color: #1a0d00; font-weight: 600; }
+  [hidden] { display: none !important; }
+  #screen.big { position: fixed; inset: 0; z-index: 9; margin: 0; border: 0; display: grid; place-items: center; }
+  #screen.big canvas { width: min(100vw, 133.33vh); }
+  fieldset { border: 0; margin: 20px 0 0; padding: 0; }
+  legend { padding: 0; margin-bottom: 8px; }
+  .themes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .theme { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 44px; }
+  .theme[aria-pressed=true] { border-color: var(--text); }
+  .swatch { width: 14px; height: 26px; }
+  input[type=color] { width: 48px; height: 36px; padding: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
   .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   label.row { display: flex; align-items: center; gap: 8px; }
   input[type=range] { accent-color: var(--hot); width: 130px; }
@@ -39,27 +50,39 @@
 
   <div class="controls">
     <button class="main" id="computer">Use my computer's sound</button>
-    <button id="tune">Play the test tune</button>
-    <label class="file">Open a music file<input type="file" id="file" accept="audio/*"></label>
+    <button id="tune">Play the demo track</button>
+    <label class="file">Open music files<input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg" multiple></label>
+    <button id="mic">Use the microphone</button>
     <button id="stop">Stop</button>
     <button id="full">Full screen</button>
   </div>
   <div class="controls" style="margin-top:12px">
-    <label class="row">Sensitivity <input type="range" id="gain" min="-3" max="4" step="0.5" value="0"></label>
-    <label class="row">Colours
-      <select id="colours">
-        <option value="fire">Fire</option>
-        <option value="meter">Level meter</option>
-        <option value="green">Green</option>
-      </select>
-    </label>
+    <label class="row">Sensitivity <input type="range" id="gain" min="-3" max="6" step="0.5" value="0"></label>
   </div>
   <p id="status" role="status">Nothing is playing yet.</p>
 
+  <fieldset>
+    <legend>Bar colours</legend>
+    <div class="themes" id="themes"></div>
+    <div class="controls" id="custom" style="margin-top:12px" hidden>
+      <label class="row">Bottom <input type="color" id="low" value="#2b00ff"></label>
+      <label class="row">Top <input type="color" id="high" value="#ff66cc"></label>
+    </div>
+  </fieldset>
+
   <h2>Using it with Spotify</h2>
-  <p>Start your music, then press <strong>Use my computer's sound</strong>. Choose <strong>Entire screen</strong>, switch on
-     <strong>Also share system audio</strong>, and share. This works in Chrome or Edge on Windows. The page only listens: the sound and
-     the screen stay on your computer, and nothing is recorded.</p>
+  <p>Start your music, press <strong>Use my computer's sound</strong>, then choose what to share. Make sure the audio switch is on.</p>
+  <ul>
+    <li><strong>Just Spotify:</strong> under <strong>Window</strong>, pick Spotify. This needs an up-to-date Chrome or Edge.</li>
+    <li><strong>Spotify in a browser tab:</strong> under the tab list, pick that tab.</li>
+    <li><strong>Everything playing:</strong> pick <strong>Entire screen</strong>.</li>
+  </ul>
+  <p>The page only listens: the sound and the screen stay on your computer, and nothing is recorded.</p>
+
+  <h2>Using it on a phone</h2>
+  <p>Phone browsers cannot hear other apps, so this page cannot listen to Spotify there. With headphones on, use
+     <strong>Open music files</strong> to play songs saved on your phone. Without headphones, <strong>Use the microphone</strong> follows
+     whatever is playing out loud nearby.</p>
 
   <h2>What you are looking at</h2>
   <p>Low notes are on the left and high notes on the right. Taller bars are louder, and every 48 pixels means twice as strong. The white
@@ -149,21 +172,69 @@ class Bars {
 <script>
 const $ = id => document.getElementById(id);
 const paint = $('view').getContext('2d');
-const COLOURS = {                          // [first row, colour], from the top of the screen down
-  fire:  [[0, '#ffffaa'], [96, '#ffcc00'], [192, '#ff8800'], [288, '#ff4400'], [384, '#aa1100']],
-  meter: [[0, '#ff0000'], [160, '#ffff00'], [320, '#00ff00']],
-  green: [[0, '#00ff00']]
+
+// Each theme is a list of colours from the top of the screen down, in equal bands.
+// One hex digit each for red, green and blue: the same 4,096 colours the board can show.
+const THEMES = {
+  Fire:   ['ffa', 'fc0', 'f80', 'f40', 'a10'],
+  Ocean:  ['dff', '6df', '0af', '06d', '038'],
+  Neon:   ['fff', 'f6f', 'f0c', '90f', '40c'],
+  Sunset: ['fe8', 'fa5', 'f57', 'b39', '528'],
+  Forest: ['ef9', 'ad4', '6b3', '283', '153'],
+  Ice:    ['fff', 'def', 'ace', '79c', '459'],
+  Meter:  ['f00', 'ff0', '0f0'],
+  Classic: ['0f0'],
+  Custom: null
 };
-let bars = new Bars(12, 3), audio = null, stopSound = null, run = 0;
+let theme = 'Fire';
+
+function customColours() {                 // five steps between the two chosen colours
+  const digits = id => [1, 3, 5].map(i => parseInt($(id).value.slice(i, i + 2), 16) / 17);
+  const low = digits('low'), high = digits('high');
+  return [0, 1, 2, 3, 4].map(i => high.map((h, c) => Math.round(h + (low[c] - h) * i / 4).toString(16)).join(''));
+}
+const colours = name => (THEMES[name] || customColours()).map(c => '#' + c);
+
+const remember = () => {
+  try { localStorage.setItem('theme', JSON.stringify([theme, $('low').value, $('high').value])); } catch (error) { /* not allowed here */ }
+};
+
+function showThemes() {
+  $('custom').hidden = theme !== 'Custom';
+  for (const button of $('themes').children) {
+    const name = button.dataset.name, bands = colours(name);
+    button.setAttribute('aria-pressed', name === theme);
+    button.firstChild.style.background = `linear-gradient(${bands.map((c, i) =>
+      `${c} ${i / bands.length * 100}% ${(i + 1) / bands.length * 100}%`).join(',')})`;
+  }
+}
+
+for (const name in THEMES) {
+  const button = document.createElement('button'), swatch = document.createElement('span');
+  button.className = 'theme';
+  button.dataset.name = name;
+  swatch.className = 'swatch';
+  button.append(swatch, name);
+  button.onclick = () => { theme = name; showThemes(); remember(); };
+  $('themes').append(button);
+}
+try {
+  const saved = JSON.parse(localStorage.getItem('theme'));
+  if (saved && saved[0] in THEMES) { theme = saved[0]; $('low').value = saved[1]; $('high').value = saved[2]; }
+} catch (error) { /* nothing saved */ }
+$('low').oninput = $('high').oninput = () => { showThemes(); remember(); };
+showThemes();
+
+let bars = new Bars(12, 3), audio = null, stopSound = null, awake = null, boost = 1, run = 0;
 
 function draw() {
   paint.fillStyle = '#000';
   paint.fillRect(0, 0, 640, HEIGHT);
-  const zones = COLOURS[$('colours').value];
+  const bands = colours(theme), tall = HEIGHT / bands.length;
   for (let b = 0; b < BARS; b++) {
     const first = HEIGHT - bars.levels[b];
-    zones.forEach(([row, colour], i) => {
-      const from = Math.max(first, row), to = i + 1 < zones.length ? zones[i + 1][0] : HEIGHT;
+    bands.forEach((colour, i) => {
+      const from = Math.max(first, i * tall), to = (i + 1) * tall;
       if (to > from) { paint.fillStyle = colour; paint.fillRect(b * 10, from, 8, to - from); }
     });
     paint.fillStyle = '#fff';
@@ -179,7 +250,9 @@ function stop(message = 'Stopped.') {
   run++;
   if (stopSound) stopSound();
   if (audio) audio.close();
-  audio = stopSound = null;
+  if (awake) awake.release().catch(() => {});
+  audio = stopSound = awake = null;
+  boost = 1;
   bars = new Bars(12, 3);
   say(message);
 }
@@ -189,7 +262,7 @@ function watch(source) {
   const tap = audio.createScriptProcessor(N, 2, 1);
   tap.onaudioprocess = e => {
     const left = e.inputBuffer.getChannelData(0), right = e.inputBuffer.getChannelData(1);
-    const gain = 2 ** Number($('gain').value), block = new Array(N);
+    const gain = boost * 2 ** Number($('gain').value), block = new Array(N);
     for (let n = 0; n < N; n++) {
       const s = Math.floor((left[n] + right[n]) / 2 * gain * (FULL - 1));
       block[n] = Math.max(-FULL, Math.min(FULL - 1, s));
@@ -204,7 +277,12 @@ function watch(source) {
 function begin() {
   stop('Starting...');
   audio = new AudioContext({ sampleRate: 48000 });
-  return run;
+  audio.resume();
+  const mine = run;
+  if (navigator.wakeLock) {                // keeps a phone's screen on while it is playing
+    navigator.wakeLock.request('screen').then(lock => { if (mine === run) awake = lock; else lock.release(); }).catch(() => {});
+  }
+  return mine;
 }
 
 $('computer').onclick = async () => {
@@ -215,6 +293,7 @@ $('computer').onclick = async () => {
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
       video: true, systemAudio: 'include',
+      windowAudio: 'window',               // if one window is picked, only take that window's sound
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     });
   } catch (error) {
@@ -222,7 +301,7 @@ $('computer').onclick = async () => {
   }
   if (!stream.getAudioTracks().length) {
     stream.getTracks().forEach(t => t.stop());
-    return say('No sound was shared. Try again: choose "Entire screen" and switch on "Also share system audio".');
+    return say('No sound was shared. Try again, and make sure the audio switch is on. If it is not offered, choose "Entire screen".');
   }
   begin();
   watch(audio.createMediaStreamSource(stream));
@@ -231,58 +310,196 @@ $('computer').onclick = async () => {
   say('Listening to your computer. Play some music.');
 };
 
-$('file').onchange = async e => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
+$('mic').onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return say('This browser cannot use the microphone.');
   const mine = begin();
+  let stream;
   try {
-    play(await audio.decodeAudioData(await file.arrayBuffer()), mine, 'Playing ' + file.name);
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
   } catch (error) {
-    if (mine === run) stop('That file could not be played. Try an MP3 or WAV.');
+    if (mine === run) stop('The microphone was not allowed, so there is nothing to listen to.');
+    return;
   }
+  if (mine !== run) return stream.getTracks().forEach(t => t.stop());
+  stopSound = () => stream.getTracks().forEach(t => t.stop());
+  boost = 8;                               // microphones are much quieter than music files
+  watch(audio.createMediaStreamSource(stream));
+  say('Listening through the microphone. Play some music out loud.');
 };
 
+$('file').onchange = async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+  const mine = begin();
+  let played = 0;
+  for (const file of files) {
+    try {
+      const sound = await audio.decodeAudioData(await file.arrayBuffer());
+      if (mine !== run) return;
+      played++;
+      await play(sound, mine, 'Playing ' + file.name);
+    } catch (error) { /* not a sound this browser can play: try the next one */ }
+    if (mine !== run) return;
+  }
+  stop(played ? 'Finished.' : 'That could not be played. Try an MP3 or WAV.');
+};
+
+// Plays one sound, and finishes when the sound does.
 function play(buffer, mine, message, loop = false) {
-  if (mine !== run) return;
   const source = audio.createBufferSource();
   source.buffer = buffer;
   source.loop = loop;
   source.connect(audio.destination);
   watch(source);
-  source.onended = () => { if (mine === run) stop('Finished.'); };
   source.start();
   say(message);
+  return new Promise(done => { source.onended = () => { source.tap.disconnect(); done(); }; });
 }
 
-// The same kind of tune as the VHDL test: a bass drum, notes with harmonics, and a hi-hat.
-$('tune').onclick = () => {
-  const mine = begin(), rate = audio.sampleRate, length = 4 * rate;
-  const buffer = audio.createBuffer(1, length, rate), out = buffer.getChannelData(0);
-  const add = (start, seconds, sound) => {
-    for (let i = 0; i < seconds * rate; i++) out[(Math.round(start * rate) + i) % length] += sound(i / rate);
+// An original Brazilian-phonk-style loop, made from scratch: 8 bars at 130 beats a minute, in E minor.
+// A clipped bass stomps in groups of 3-3-2 under a slow, eerie lead.
+function makeTrack(rate) {
+  const step = 60 / 130 / 4;                              // one sixteenth note, in seconds
+  const length = Math.round(128 * step * rate), layer = () => new Float32Array(length);
+  const lead = layer(), low = layer(), drums = layer(), pump = layer();
+  const TAU = 2 * Math.PI, note = n => 440 * 2 ** ((n - 69) / 12);     // piano key number to hertz
+  let seed = 7;
+  const noise = () => (seed = seed * 16807 % 2147483647) / 1073741823.5 - 1;
+  const add = (track, at, seconds, level, sound) => {     // the end of a sound wraps round to the start of the loop
+    const from = Math.round(at * step * rate), count = Math.round(seconds * rate);
+    for (let i = 0; i < count; i++) {
+      const fade = Math.min(1, i / (0.002 * rate), (count - i) / (0.012 * rate));     // no clicks
+      track[(from + i) % length] += level * fade * sound(i / rate);
+    }
   };
-  for (let beat = 0; beat < 4; beat += 0.5) {
-    add(beat, 0.5, t => 0.5 * Math.sin(2 * Math.PI * (50 * t + 6 * (1 - Math.exp(-25 * t)))) * Math.exp(-9 * t));
-    let last = 0;
-    add(beat + 0.25, 0.3, t => { const r = Math.random() * 2 - 1, d = r - last; last = r; return 0.1 * d * Math.exp(-35 * t); });
-  }
-  const notes = [220, 277.2, 329.6, 440, 554.4, 659.3, 880, 1108.7];
-  for (let i = 0; i < 32; i++) {
-    const f = notes[i * 3 % 8];
-    add(i / 8, 0.5, t => {
-      let s = 0;
-      for (let h = 1; h <= 12; h++) s += Math.sin(2 * Math.PI * f * h * t) / h ** 1.2;
-      return 0.16 * s * Math.exp(-7 * t);
+
+  // The bass and the kick are one sound: a thump that falls into a clipped, buzzing note.
+  const stomp = (at, steps, key, drive, level = 1) => {
+    let turn = 0, dull = 0;
+    const f = note(key);
+    add(low, at, steps * step * 0.94, 0.4 * level, t => {
+      turn += (f + 150 * Math.exp(-42 * t)) / rate;
+      const raw = Math.max(-1, Math.min(1, drive * Math.sin(TAU * turn) * Math.exp(-2.2 * t)));
+      dull += 0.28 * (raw - dull);
+      return dull;
     });
+    add(pump, at, 0.2, level, t => Math.exp(-13 * t));
+  };
+  const clap = (at, level = 1) => {
+    let band = 0, slow = 0;
+    add(drums, at, 0.2, 1.7 * level, t => {
+      const n = noise();
+      band += 0.5 * (n - band); slow += 0.08 * (n - slow);              // keeps the middle of the noise
+      const hands = t < 0.028 ? 0.45 + 0.55 * Math.cos(TAU * 107 * t) ** 2 : 1;
+      return (band - slow) * hands * Math.exp(-20 * t);
+    });
+  };
+  const tick = (at, level, open) => {
+    let last = 0, smooth = 0;
+    add(drums, at, open ? 0.13 : 0.035, level, t => {
+      const n = noise(), high = n - last;
+      last = n;
+      smooth += 0.55 * (high - smooth);
+      return smooth * Math.exp(-(open ? 20 : 95) * t);
+    });
+  };
+  const tom = (at, key) => add(drums, at, 0.16, 0.4, t =>                // the hollow drum in the fills
+    Math.tanh(2 * Math.sin(TAU * (note(key) * t + 1.1 * (1 - Math.exp(-40 * t)))) * Math.exp(-17 * t)));
+  const sing = (at, steps, key, from = key) => {          // a breathy lead that slides between notes
+    let turn = 0, dull = 0;
+    const end = note(key), start = note(from);
+    add(lead, at, steps * step + 0.05, 0.36, t => {
+      const f = end + (start - end) * Math.exp(-28 * t);
+      turn += f * (1 + 0.006 * Math.sin(TAU * 5.2 * t) * Math.min(1, t * 4)) / rate;
+      let v = 0;
+      for (let h = 1; h <= 7; h++) v += Math.sin(TAU * h * turn) / h + 0.6 * Math.sin(TAU * h * turn * 1.0045) / h;
+      dull += (0.1 + 0.16 * Math.exp(-9 * t)) * (v - dull);
+      return dull * Math.min(1, t * 60) * (0.55 + 0.45 * Math.exp(-5 * t));
+    });
+  };
+  const bell = (at, key) => {
+    const f = note(key), g = f * 1.4826;                  // two clashing tones, like a drum-machine cowbell
+    let dull = 0;
+    add(drums, at, 0.22, 0.24, t => {
+      const x = Math.tanh(3 * (Math.sin(TAU * f * t) + 0.8 * Math.sin(TAU * g * t)) * (0.7 * Math.exp(-34 * t) + 0.3 * Math.exp(-11 * t)));
+      dull += 0.4 * (x - dull);
+      return dull;
+    });
+  };
+
+  const TUNE = [                                          // [sixteenth in the bar, length, key]
+    [[0, 3, 71], [3, 3, 72], [6, 5, 71], [11, 3, 67], [14, 2, 66]],
+    [[0, 6, 64], [6, 2, 66], [8, 3, 67], [11, 5, 66]],
+    [[0, 3, 71], [3, 3, 72], [6, 5, 71], [11, 3, 74], [14, 2, 72]],
+    [[0, 6, 71], [6, 2, 67], [8, 3, 66], [11, 5, 63]]
+  ];
+  const ROOTS = [28, 28, 24, 23], HITS = [0, 3, 6, 8, 11, 14];          // E, E, C, B
+  let before = 64;
+  for (let bar = 0; bar < 8; bar++) {
+    const at = bar * 16, part = bar % 4, root = ROOTS[part] + 12, second = bar > 3;
+    HITS.forEach((s, i) => {
+      const heavy = s === 0 || s === 8, gap = (HITS[i + 1] || 16) - s;
+      stomp(at + s, gap, i === 5 && part % 2 ? root + 1 : root, second ? 6 : 3.5, heavy ? 1 : 0.72);
+      if (!heavy) clap(at + s, s === 6 || s === 14 ? 1 : 0.75);
+    });
+    for (let s = 0; s < 16; s += 2) tick(at + s, s % 4 === 2 ? 0.5 : 0.26, s % 4 === 2);
+    if (second) for (let s = 1; s < 16; s += 2) tick(at + s, 0.2, false);
+    if (part === 3) [[12, 57], [13, 57], [14, 52], [15, 48]].forEach(([s, key]) => tom(at + s, key));
+    TUNE[part].forEach(([s, steps, key]) => { sing(at + s, steps, key, before); before = key; });
+    if (second) HITS.forEach((s, i) => bell(at + s, [64, 64, 65, 64, 62, 63][i]));
   }
-  const loudest = out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  for (let i = 0; i < length; i++) out[i] *= 0.6 / loudest;
-  play(buffer, mine, 'Playing the test tune.', true);
+
+  // A big, dark room around the lead: repeated copies, each quieter and duller than the last.
+  const room = layer();
+  [[0.0297, 0.8], [0.0371, 0.78], [0.0411, 0.77], [0.0437, 0.76], [step * 3, 0.42]].forEach(([seconds, keep]) => {
+    const gap = Math.round(seconds * rate), echo = layer();
+    let dull = 0;
+    for (let i = 0; i < 2 * length; i++) {
+      const n = i % length;
+      dull += 0.35 * (echo[(n - gap + length) % length] - dull);
+      echo[n] = lead[n] + keep * dull;
+    }
+    for (let n = 0; n < length; n++) room[n] += 0.16 * (echo[n] - lead[n]);
+  });
+
+  // The lead ducks on every stomp, then the whole mix is pushed together.
+  return lead.map((v, n) => {
+    const duck = 1 - 0.65 * Math.min(1, pump[n]);
+    return 0.8 * Math.tanh(1.2 * ((v + room[n]) * duck + low[n] + drums[n]));
+  });
+}
+
+let track = null;                          // made once, the first time it is wanted
+$('tune').onclick = () => {
+  const mine = begin();
+  say('Making the demo track...');
+  setTimeout(() => {
+    if (mine !== run) return;
+    track = track || makeTrack(48000);
+    const buffer = audio.createBuffer(1, track.length, 48000);
+    buffer.copyToChannel(track, 0);
+    play(buffer, mine, 'Playing the demo track.', true);
+  }, 30);
 };
 
 $('stop').onclick = () => stop();
-$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('screen').requestFullscreen();
+$('full').onclick = () => {
+  if ($('screen').requestFullscreen) $('screen').requestFullscreen().catch(() => $('screen').classList.add('big'));
+  else $('screen').classList.add('big');   // iPhones have no full screen for this, so fill the page instead
+};
+$('screen').onclick = () => {
+  $('screen').classList.remove('big');
+  if (document.fullscreenElement) document.exitFullscreen();
+};
+
+// Phones cannot share other apps' sound, so do not offer it there.
+if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+  $('computer').hidden = true;
+  $('tune').className = 'main';
+}
 </script>
 </body>
 </html>
