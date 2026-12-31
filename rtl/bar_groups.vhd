@@ -30,11 +30,10 @@ begin
                 if note > 0 and bar_num < 64 then
                     best := loudest;                    -- the loudest before this note
 
-                    -- YOUR PART: if this length is bigger than best, then best becomes length
-					if length > best then
-						best := length;
-					end if;
-
+                    -- Keep whichever is louder.
+                    if length > best then
+                        best := length;
+                    end if;
 
                     if note = EDGES(bar_num + 1) - 1 then      -- last note in this bar
                         bar       <= bar_num;

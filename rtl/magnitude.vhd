@@ -36,7 +36,6 @@ begin
             valid_1 <= in_valid;
 
             -- CLOCK 2: the estimate.
-            -- YOUR PART: add a quarter of small and an eighth of small
             length    <= big + shift_right(small, 2) + shift_right(small, 3);
             out_valid <= valid_1; 
         end if;

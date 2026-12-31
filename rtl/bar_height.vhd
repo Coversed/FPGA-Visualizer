@@ -49,15 +49,12 @@ begin
             raw := 3 * (steps - 72);
             h   := 4;                                   -- quiet bars are 4 pixels tall
 
-            -- YOUR PART:
-            --   if raw is more than 460, h becomes 460
-            --   otherwise, if raw is more than 4, h becomes raw
-			if raw > 460 then
-				h := 460;
-			elsif raw > 4 then
-				h := raw;
-			end if;
-
+            -- Keep the bar on the screen.
+            if raw > 460 then
+                h := 460;
+            elsif raw > 4 then
+                h := raw;
+            end if;
 
             height    <= h;
             bar       <= bar_1;
