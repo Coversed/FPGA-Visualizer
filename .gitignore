@@ -13,3 +13,4 @@ xsim.dir/
 build.txt
 result.txt
 __pycache__/
+chip_build/
