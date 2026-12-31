@@ -8,9 +8,10 @@
 
 <p align="center"><em>A test tune played into my VHDL in simulation: sound samples in, pixels out. Every pixel of all 48 frames is checked automatically.</em></p>
 
-![Stage](https://img.shields.io/badge/stage-3%20of%208%20complete-orange)
+![Stage](https://img.shields.io/badge/stage-4%20of%208%20complete-orange)
 ![Language](https://img.shields.io/badge/language-VHDL-blue)
 ![Target](https://img.shields.io/badge/target-Artix--7%20(Basys%203)-lightgrey)
+![Timing](https://img.shields.io/badge/timing-met%20at%20100%20MHz-brightgreen)
 ![Display test](https://img.shields.io/badge/display%20test-passing-brightgreen)
 ![FFT test](https://img.shields.io/badge/FFT%20test-2560%20of%202560-brightgreen)
 
@@ -20,7 +21,7 @@ A live spectrum visualizer for a Basys 3 FPGA board. Audio is split into frequen
 
 Low notes are on the left and high notes on the right. Taller bars are louder, and the white markers show recent peaks.
 
-**The whole chain works in simulation**, from sound samples to pixels. The design has not run on a real board yet. That comes next.
+**The whole chain works in simulation**, from sound samples to pixels, and it meets timing at 100 MHz when built for the real chip. It has not run on a real board yet. That comes next.
 
 ## How it works
 
@@ -70,6 +71,22 @@ The whole FFT takes 36,352 ticks out of about 2,097,000 between blocks of audio,
 
 I built it up in [small steps](fft_steps) first, starting with 8 samples worked out by hand.
 
+## Size and speed
+
+Built for the Basys 3 chip (Artix-7 35T) with Vivado 2018.3:
+
+| | Used | Share of the chip |
+| --- | --- | --- |
+| Logic (LUTs) | 1,842 | 8.9% |
+| Registers | 682 | 1.6% |
+| Memory blocks | 1 | 2% |
+| Multipliers (DSPs) | 5 | 5.6% |
+| Clock | 100 MHz | 0.65 ns to spare |
+
+This build uses a built-in test sound, because the audio input comes later.
+
+The first version had only 0.10 ns to spare. The slowest path was the bar movement, which read a height, did all its sums and wrote it back in a single clock. Splitting that over two clocks gave 0.65 ns, for 34 extra registers. Each bar arrives 10 ns later, which does not matter when bars only update about 48 times a second.
+
 ## How it is tested
 
 Every circuit has its own test, and one more plays a tune through the whole chain.
@@ -89,7 +106,7 @@ py -m pip install pillow
 py PythonVis.py 48
 ```
 
-To play the test tune through the whole chain, double-click `play_music.bat`. To test one circuit, use its `test_` file, such as `test_fft.bat`.
+To play the test tune through the whole chain, double-click `play_music.bat`. To build it for the real chip, double-click `build_chip.bat`. To test one circuit, use its `test_` file, such as `test_fft.bat`.
 
 Or with [GHDL](https://github.com/ghdl/ghdl):
 
@@ -106,7 +123,7 @@ ghdl -r --std=08 bar_display_tb -gN_FRAMES=4
 - [x] 1,024-point FFT, in simulation
 - [x] Buffer, window and bar heights
 - [x] Join the whole chain: bars drawn from simulated sound
-- [ ] Meet timing at 100 MHz
+- [x] Meet timing at 100 MHz
 - [ ] First picture on a real monitor
 - [ ] Live audio input
 - [ ] Bars moving to real music
