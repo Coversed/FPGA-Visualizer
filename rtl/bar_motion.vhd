@@ -36,9 +36,7 @@ begin
         if rising_edge(clk) then
             -- CLOCK 1: read the old values, and carry everything else along to the next clock.
             old_level <= levels(in_bar);
-            -- YOUR PART: do the same for old_peak, using peaks
-			old_peak <= peaks(in_bar);
-
+            old_peak  <= peaks(in_bar);
             height_1  <= height;
             bar_1     <= in_bar;
             valid_1   <= in_valid;
