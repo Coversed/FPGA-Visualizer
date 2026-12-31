@@ -39,8 +39,9 @@ begin
 
                 -- THE MARKER: let it fall, but never below its bar.
                 new_peak := peaks(in_bar) - MARKER_FALL;
-                -- YOUR PART: if new_level is bigger than new_peak, new_peak becomes new_level
-
+                if new_level > new_peak then
+                    new_peak := new_level;
+                end if;
 
                 levels(in_bar) <= new_level;
                 if new_peak > 0 then
