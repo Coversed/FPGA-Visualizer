@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPGA Music Visualizer: live demo</title>
+<style>
+  :root { --bg: #0b0908; --panel: #171210; --line: #3a2a22; --text: #f4ebe4; --quiet: #b9a498; --hot: #ff8800; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 56px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 19px; margin: 36px 0 8px; }
+  p { margin: 0 0 12px; max-width: 68ch; }
+  a { color: var(--hot); }
+  .quiet { color: var(--quiet); }
+  #screen { margin: 20px 0 12px; border: 1px solid var(--line); background: #000; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  #screen:fullscreen { display: grid; place-items: center; border: 0; margin: 0; }
+  #screen:fullscreen canvas { width: min(100vw, 133.33vh); }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button, select, .file { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 9px 14px; cursor: pointer; }
+  button:hover, .file:hover, select:hover { border-color: var(--hot); }
+  button:focus-visible, select:focus-visible, input:focus-visible, .file:focus-within { outline: 2px solid var(--hot); outline-offset: 2px; }
+  button.main { background: var(--hot); border-color: var(--hot); color: #1a0d00; font-weight: 600; }
+  .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  label.row { display: flex; align-items: center; gap: 8px; }
+  input[type=range] { accent-color: var(--hot); width: 130px; }
+  #status { min-height: 26px; margin: 12px 0 0; color: var(--quiet); }
+</style>
+</head>
+<body>
+<main>
+  <h1>FPGA Music Visualizer</h1>
+  <p class="quiet">A software twin of a circuit I am building in VHDL. Play something and watch it.</p>
+
+  <div id="screen"><canvas id="view" width="640" height="480" role="img" aria-label="64 bars showing the pitches in the sound"></canvas></div>
+
+  <div class="controls">
+    <button class="main" id="computer">Use my computer's sound</button>
+    <button id="tune">Play the test tune</button>
+    <label class="file">Open a music file<input type="file" id="file" accept="audio/*"></label>
+    <button id="stop">Stop</button>
+    <button id="full">Full screen</button>
+  </div>
+  <div class="controls" style="margin-top:12px">
+    <label class="row">Sensitivity <input type="range" id="gain" min="-3" max="4" step="0.5" value="0"></label>
+    <label class="row">Colours
+      <select id="colours">
+        <option value="fire">Fire</option>
+        <option value="meter">Level meter</option>
+        <option value="green">Green</option>
+      </select>
+    </label>
+  </div>
+  <p id="status" role="status">Nothing is playing yet.</p>
+
+  <h2>Using it with Spotify</h2>
+  <p>Start your music, then press <strong>Use my computer's sound</strong>. Choose <strong>Entire screen</strong>, switch on
+     <strong>Also share system audio</strong>, and share. This works in Chrome or Edge on Windows. The page only listens: the sound and
+     the screen stay on your computer, and nothing is recorded.</p>
+
+  <h2>What you are looking at</h2>
+  <p>Low notes are on the left and high notes on the right. Taller bars are louder, and every 48 pixels means twice as strong. The white
+     markers show recent peaks.</p>
+
+  <h2>How it matches the hardware</h2>
+  <p>This page does the same steps as the circuit, with the same whole-number maths and rounding: a Hann window, a 1,024-point FFT, 64 bars
+     on a log scale, and bars that rise at once and fall slowly. It gives the same answers as the VHDL on the same test data. The real version
+     does all of this in dedicated hardware, with no program running.</p>
+  <p><a href="https://github.com/Coversed/FPGA-Visualizer">See the VHDL, the tests and the results on GitHub</a></p>
+</main>
+
+<script id="core">
+// The same sums as the VHDL. Every number is a whole number, rounded the same way.
+const N = 1024, BARS = 64, HEIGHT = 480, FULL = 131072;
+
+const TW_RE = [], TW_IM = [], HANN = [], ORDER = [];
+for (let k = 0; k < N / 2; k++) {
+  TW_RE.push(Math.min(Math.round(Math.cos(2 * Math.PI * k / N) * FULL), FULL - 1));
+  TW_IM.push(Math.min(Math.round(-Math.sin(2 * Math.PI * k / N) * FULL), FULL - 1));
+}
+for (let n = 0; n < N; n++) {
+  HANN.push(Math.round((0.5 - 0.5 * Math.cos(2 * Math.PI * n / N)) * (FULL - 1)));
+  let backwards = 0;
+  for (let bit = 0; bit < 10; bit++) if (n >> bit & 1) backwards |= 1 << (9 - bit);
+  ORDER.push(backwards);
+}
+HANN[N / 4] = 65535;                       // exactly halfway: the VHDL table rounds this one down
+
+const EDGES = [1];                         // which FFT results belong to which bar
+for (let i = 1; i <= BARS; i++) {
+  const ideal = 45 * (16000 / 45) ** (i / BARS) / (1e8 / 2048 / N);
+  EDGES.push(Math.max(EDGES[i - 1] + 1, Math.round(ideal)));
+}
+
+const windowed = block => block.map((s, n) => Math.floor(s * HANN[n] / FULL));
+
+function fft(samples) {
+  const re = new Array(N), im = new Array(N).fill(0);
+  for (let n = 0; n < N; n++) re[ORDER[n]] = samples[n];
+  const halve = v => Math.floor((v + FULL) / (2 * FULL));
+  for (let half = 1; half < N; half *= 2) {
+    for (let start = 0; start < N; start += 2 * half) {
+      for (let pos = 0; pos < half; pos++) {
+        const a = start + pos, b = a + half, k = pos * (N / 2 / half);
+        const tr = re[b] * TW_RE[k] - im[b] * TW_IM[k];
+        const ti = re[b] * TW_IM[k] + im[b] * TW_RE[k];
+        const ar = re[a] * FULL, ai = im[a] * FULL;
+        re[a] = halve(ar + tr); im[a] = halve(ai + ti);
+        re[b] = halve(ar - tr); im[b] = halve(ai - ti);
+      }
+    }
+  }
+  return [re, im];
+}
+
+function barHeights(re, im) {
+  const out = [];
+  for (let bar = 0; bar < BARS; bar++) {
+    let loudest = 0;
+    for (let i = EDGES[bar]; i < EDGES[bar + 1]; i++) {
+      const x = Math.abs(re[i]), y = Math.abs(im[i]);
+      const big = Math.max(x, y), small = Math.min(x, y);
+      loudest = Math.max(loudest, big + (small >> 2) + (small >> 3));
+    }
+    const top = loudest ? 31 - Math.clz32(loudest) : 0;
+    const steps = loudest ? top * 16 + ((loudest * 16 >> top) & 15) : 0;
+    out.push(Math.min(460, Math.max(4, 3 * (steps - 72))));
+  }
+  return out;
+}
+
+class Bars {
+  constructor(barFall, markerFall) {
+    this.barFall = barFall; this.markerFall = markerFall;
+    this.levels = new Array(BARS).fill(4); this.peaks = new Array(BARS).fill(4);
+  }
+  update(heights) {
+    for (let b = 0; b < BARS; b++) {
+      this.levels[b] = Math.max(heights[b], this.levels[b] - this.barFall);
+      this.peaks[b] = Math.max(this.levels[b], this.peaks[b] - this.markerFall);
+    }
+  }
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const paint = $('view').getContext('2d');
+const COLOURS = {                          // [first row, colour], from the top of the screen down
+  fire:  [[0, '#ffffaa'], [96, '#ffcc00'], [192, '#ff8800'], [288, '#ff4400'], [384, '#aa1100']],
+  meter: [[0, '#ff0000'], [160, '#ffff00'], [320, '#00ff00']],
+  green: [[0, '#00ff00']]
+};
+let bars = new Bars(12, 3), audio = null, stopSound = null, run = 0;
+
+function draw() {
+  paint.fillStyle = '#000';
+  paint.fillRect(0, 0, 640, HEIGHT);
+  const zones = COLOURS[$('colours').value];
+  for (let b = 0; b < BARS; b++) {
+    const first = HEIGHT - bars.levels[b];
+    zones.forEach(([row, colour], i) => {
+      const from = Math.max(first, row), to = i + 1 < zones.length ? zones[i + 1][0] : HEIGHT;
+      if (to > from) { paint.fillStyle = colour; paint.fillRect(b * 10, from, 8, to - from); }
+    });
+    paint.fillStyle = '#fff';
+    paint.fillRect(b * 10, HEIGHT - bars.peaks[b], 8, 3);
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+
+const say = text => { $('status').textContent = text; };
+
+function stop(message = 'Stopped.') {
+  run++;
+  if (stopSound) stopSound();
+  if (audio) audio.close();
+  audio = stopSound = null;
+  bars = new Bars(12, 3);
+  say(message);
+}
+
+// Sends blocks of 1,024 samples through the same steps as the circuit.
+function watch(source) {
+  const tap = audio.createScriptProcessor(N, 2, 1);
+  tap.onaudioprocess = e => {
+    const left = e.inputBuffer.getChannelData(0), right = e.inputBuffer.getChannelData(1);
+    const gain = 2 ** Number($('gain').value), block = new Array(N);
+    for (let n = 0; n < N; n++) {
+      const s = Math.floor((left[n] + right[n]) / 2 * gain * (FULL - 1));
+      block[n] = Math.max(-FULL, Math.min(FULL - 1, s));
+    }
+    bars.update(barHeights(...fft(windowed(block))));
+  };
+  source.connect(tap);
+  tap.connect(audio.destination);          // silent, but the browser needs it to keep running
+  source.tap = tap;                        // stops the browser throwing it away
+}
+
+function begin() {
+  stop('Starting...');
+  audio = new AudioContext({ sampleRate: 48000 });
+  return run;
+}
+
+$('computer').onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    return say('This browser cannot share computer sound. Try Chrome or Edge on a computer.');
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: true, systemAudio: 'include',
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+  } catch (error) {
+    return say('Sharing was cancelled, so there is nothing to listen to.');
+  }
+  if (!stream.getAudioTracks().length) {
+    stream.getTracks().forEach(t => t.stop());
+    return say('No sound was shared. Try again: choose "Entire screen" and switch on "Also share system audio".');
+  }
+  begin();
+  watch(audio.createMediaStreamSource(stream));
+  stopSound = () => stream.getTracks().forEach(t => t.stop());
+  stream.getTracks().forEach(t => { t.onended = () => stop('Sharing has stopped.'); });
+  say('Listening to your computer. Play some music.');
+};
+
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const mine = begin();
+  try {
+    play(await audio.decodeAudioData(await file.arrayBuffer()), mine, 'Playing ' + file.name);
+  } catch (error) {
+    if (mine === run) stop('That file could not be played. Try an MP3 or WAV.');
+  }
+};
+
+function play(buffer, mine, message, loop = false) {
+  if (mine !== run) return;
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.loop = loop;
+  source.connect(audio.destination);
+  watch(source);
+  source.onended = () => { if (mine === run) stop('Finished.'); };
+  source.start();
+  say(message);
+}
+
+// The same kind of tune as the VHDL test: a bass drum, notes with harmonics, and a hi-hat.
+$('tune').onclick = () => {
+  const mine = begin(), rate = audio.sampleRate, length = 4 * rate;
+  const buffer = audio.createBuffer(1, length, rate), out = buffer.getChannelData(0);
+  const add = (start, seconds, sound) => {
+    for (let i = 0; i < seconds * rate; i++) out[(Math.round(start * rate) + i) % length] += sound(i / rate);
+  };
+  for (let beat = 0; beat < 4; beat += 0.5) {
+    add(beat, 0.5, t => 0.5 * Math.sin(2 * Math.PI * (50 * t + 6 * (1 - Math.exp(-25 * t)))) * Math.exp(-9 * t));
+    let last = 0;
+    add(beat + 0.25, 0.3, t => { const r = Math.random() * 2 - 1, d = r - last; last = r; return 0.1 * d * Math.exp(-35 * t); });
+  }
+  const notes = [220, 277.2, 329.6, 440, 554.4, 659.3, 880, 1108.7];
+  for (let i = 0; i < 32; i++) {
+    const f = notes[i * 3 % 8];
+    add(i / 8, 0.5, t => {
+      let s = 0;
+      for (let h = 1; h <= 12; h++) s += Math.sin(2 * Math.PI * f * h * t) / h ** 1.2;
+      return 0.16 * s * Math.exp(-7 * t);
+    });
+  }
+  const loudest = out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  for (let i = 0; i < length; i++) out[i] *= 0.6 / loudest;
+  play(buffer, mine, 'Playing the test tune.', true);
+};
+
+$('stop').onclick = () => stop();
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('screen').requestFullscreen();
+</script>
+</body>
+</html>
