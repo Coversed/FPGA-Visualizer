@@ -89,7 +89,7 @@ ghdl -r --std=08 bar_display_tb -gN_FRAMES=4
 - [x] Bar display, in simulation
 - [x] [8-point practice FFT](fft_steps), in simulation
 - [x] 1,024-point FFT, in simulation
-- [ ] Buffer, window and bar heights
+- [x] Buffer, window and bar heights
 - [ ] Meet timing at 100 MHz
 - [ ] First picture on a real monitor
 - [ ] Live audio input
