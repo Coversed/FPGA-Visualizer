@@ -29,34 +29,38 @@ begin
         if rising_edge(clk) then
             -- CLOCK 1: count the doublings.
             -- Each doubling makes a binary number one digit longer, so find the first 1.
-            top := 0;
-            for i in 0 to 17 loop
-                if strength(i) = '1' then
-                    top := i;
+            if in_valid = '1' then
+                top := 0;
+                for i in 0 to 17 loop
+                    if strength(i) = '1' then
+                        top := i;
+                    end if;
+                end loop;
+                -- The next 4 digits say how far it is towards the next doubling, in sixteenths.
+                shifted := shift_right(strength & "0000", top);
+                if strength = 0 then
+                    steps <= 0;
+                else
+                    steps <= top * 16 + to_integer(shifted(3 downto 0));
                 end if;
-            end loop;
-            -- The next 4 digits say how far it is towards the next doubling, in sixteenths.
-            shifted := shift_right(strength & "0000", top);
-            if strength = 0 then
-                steps <= 0;
-            else
-                steps <= top * 16 + to_integer(shifted(3 downto 0));
             end if;
             bar_1   <= in_bar;
             valid_1 <= in_valid;
 
             -- CLOCK 2: turn it into pixels. 3 pixels per sixteenth = 48 per doubling.
-            raw := 3 * (steps - 72);
-            h   := 4;                                   -- quiet bars are 4 pixels tall
+            if valid_1 = '1' then
+                raw := 3 * (steps - 72);
+                h   := 4;                                   -- quiet bars are 4 pixels tall
 
-            -- Keep the bar on the screen.
-            if raw > 460 then
-                h := 460;
-            elsif raw > 4 then
-                h := raw;
+                -- Keep the bar on the screen.
+                if raw > 460 then
+                    h := 460;
+                elsif raw > 4 then
+                    h := raw;
+                end if;
+
+                height    <= h;
             end if;
-
-            height    <= h;
             bar       <= bar_1;
             out_valid <= valid_1;
         end if;

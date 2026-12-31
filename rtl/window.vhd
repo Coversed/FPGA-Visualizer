@@ -38,8 +38,10 @@ begin
             end if;
 
             -- CLOCK 2: multiply, then scale back down. 17 digits = divide by 131072.
-            product    := sample_1 * fade;
-            out_sample <= resize(shift_right(product, 17), 18);
+            if valid_1 = '1' then
+                product    := sample_1 * fade;
+                out_sample <= resize(shift_right(product, 17), 18);
+            end if;
             out_valid  <= valid_1;
         end if;
     end process;

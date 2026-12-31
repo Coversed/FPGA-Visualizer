@@ -121,8 +121,6 @@ begin
     begin
         if rising_edge(clk) then
             out_valid <= '0';
-            tw_re <= to_signed(work.twiddle_pkg.TW_RE(k), 18);
-            tw_im <= to_signed(work.twiddle_pkg.TW_IM(k), 18);
             case state is
                 when LOAD =>
                     if in_valid = '1' then
@@ -135,6 +133,8 @@ begin
                     end if;
 
                 when ASK_A =>                              -- ask for arrow a
+                    tw_re <= to_signed(work.twiddle_pkg.TW_RE(k), 18);        -- look up how far to turn
+                    tw_im <= to_signed(work.twiddle_pkg.TW_IM(k), 18);
                     state <= ASK_B;
 
                 when ASK_B =>                              -- arrow a has arrived; ask for arrow b

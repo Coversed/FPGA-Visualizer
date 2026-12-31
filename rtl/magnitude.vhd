@@ -24,19 +24,23 @@ begin
     begin
         if rising_edge(clk) then
             -- CLOCK 1: drop any minus signs, then sort into big and small.
-            size_re := unsigned(abs(re));
-            size_im := unsigned(abs(im));
-            if size_re > size_im then
-                big   <= size_re;
-                small <= size_im;
-            else
-                big   <= size_im;
-                small <= size_re;
+            if in_valid = '1' then
+                size_re := unsigned(abs(re));
+                size_im := unsigned(abs(im));
+                if size_re > size_im then
+                    big   <= size_re;
+                    small <= size_im;
+                else
+                    big   <= size_im;
+                    small <= size_re;
+                end if;
             end if;
             valid_1 <= in_valid;
 
             -- CLOCK 2: the estimate.
-            length    <= big + shift_right(small, 2) + shift_right(small, 3);
+            if valid_1 = '1' then
+                length    <= big + shift_right(small, 2) + shift_right(small, 3);
+            end if;
             out_valid <= valid_1; 
         end if;
     end process;

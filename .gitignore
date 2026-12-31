@@ -12,3 +12,4 @@ xsim.dir/
 *.wdb
 build.txt
 result.txt
+__pycache__/
