@@ -10,23 +10,29 @@ entity magnitude is
         clk       : in  std_logic;
         in_valid  : in  std_logic;                  -- high when re and im are ready
         re, im    : in  signed(17 downto 0);
-        out_valid : out std_logic;                  -- high two clocks later, when the length is ready
+        out_valid : out std_logic;                  -- high three clocks later, when the length is ready
         length    : out unsigned(17 downto 0)
     );
 end entity;
 
 architecture rtl of magnitude is
-    signal big, small : unsigned(17 downto 0) := (others => '0');
-    signal valid_1    : std_logic := '0';
+    signal size_re, size_im : unsigned(17 downto 0) := (others => '0');   -- without minus signs
+    signal big, small       : unsigned(17 downto 0) := (others => '0');
+    signal valid_1, valid_2 : std_logic := '0';
 begin
     process (clk)
-        variable size_re, size_im : unsigned(17 downto 0);
     begin
         if rising_edge(clk) then
-            -- CLOCK 1: drop any minus signs, then sort into big and small.
+            -- CLOCK 1: drop any minus signs. "abs" does that.
             if in_valid = '1' then
-                size_re := unsigned(abs(re));
-                size_im := unsigned(abs(im));
+                size_re <= unsigned(abs(re));
+                -- YOUR PART: do the same for size_im, using im
+				size_im <= unsigned(abs(im));
+            end if;
+            valid_1 <= in_valid;
+
+            -- CLOCK 2: sort them into big and small.
+            if valid_1 = '1' then
                 if size_re > size_im then
                     big   <= size_re;
                     small <= size_im;
@@ -35,13 +41,13 @@ begin
                     small <= size_re;
                 end if;
             end if;
-            valid_1 <= in_valid;
+            valid_2 <= valid_1;
 
-            -- CLOCK 2: the estimate.
-            if valid_1 = '1' then
-                length    <= big + shift_right(small, 2) + shift_right(small, 3);
+            -- CLOCK 3: the estimate.
+            if valid_2 = '1' then
+                length <= big + shift_right(small, 2) + shift_right(small, 3);
             end if;
-            out_valid <= valid_1; 
+            out_valid <= valid_2;
         end if;
     end process;
 end architecture;

@@ -35,7 +35,7 @@ begin
             re <= to_signed(x, 18);
             im <= to_signed(y, 18);
             in_valid <= '1';
-            for tick in 1 to 2 loop
+            for tick in 1 to 3 loop
                 wait for 5 ns;
                 clk <= '1';
                 wait for 5 ns;

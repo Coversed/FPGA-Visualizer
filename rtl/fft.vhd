@@ -26,6 +26,8 @@ architecture rtl of fft is
     -- The memory: 1024 slots, 36 bits each. re is bits 35 to 18, im is bits 17 to 0.
     type ram_type is array (0 to 1023) of std_logic_vector(35 downto 0);
     signal ram      : ram_type := (others => (others => '0'));
+    attribute ram_style : string;
+    attribute ram_style of ram : signal is "block";        -- use a real memory block, not logic
     signal ram_slot : integer range 0 to 1023;             -- which slot to use
     signal ram_we   : std_logic;                           -- 1 means write, 0 means only read
     signal ram_in   : std_logic_vector(35 downto 0);       -- what to write
