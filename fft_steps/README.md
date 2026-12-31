@@ -1,6 +1,6 @@
 # Building up to the FFT
 
-The full visualizer needs a 1,024-point FFT. These are the small steps I took first, to understand each part before scaling up.
+These are the small steps I took to understand each part of an FFT before scaling up. The full 1,024-point version is in [`rtl/fft.vhd`](../rtl/fft.vhd).
 
 | Step | What it does | Result |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ It finds both notes, with the same scores I got by hand.
 
 ## Why one butterfly is enough
 
-A 1,024-point FFT needs 5,120 butterflies. At 5 clock ticks each, that is 25,600 ticks. A new block of audio arrives about every 2,097,000 ticks, so the FFT is busy for only about 1% of the time.
+A 1,024-point FFT needs 5,120 butterflies. The finished one takes 7 clock ticks for each, and 36,352 ticks in total. A new block of audio arrives about every 2,097,000 ticks, so the FFT is busy for less than 2% of the time.
 
 ## Run it
 

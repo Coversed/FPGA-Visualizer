@@ -8,10 +8,11 @@
 
 <p align="center"><em>Real output from the VHDL, captured in simulation. Every pixel of all 48 frames is checked automatically.</em></p>
 
-![Stage](https://img.shields.io/badge/stage-1%20of%208%20complete-orange)
+![Stage](https://img.shields.io/badge/stage-2%20of%208%20complete-orange)
 ![Language](https://img.shields.io/badge/language-VHDL-blue)
 ![Target](https://img.shields.io/badge/target-Artix--7%20(Basys%203)-lightgrey)
-![Tests](https://img.shields.io/badge/display%20test-passing-brightgreen)
+![Display test](https://img.shields.io/badge/display%20test-passing-brightgreen)
+![FFT test](https://img.shields.io/badge/FFT%20test-2560%20of%202560-brightgreen)
 
 ## What it is
 
@@ -19,7 +20,7 @@ A live spectrum visualizer for a Basys 3 FPGA board. Audio is split into frequen
 
 Low notes are on the left and high notes on the right. Taller bars are louder, and the white markers show recent peaks.
 
-**The display works in simulation.** The FFT is in progress: an [8-point version](fft_steps) works in simulation, and the full 1,024-point one is next. The design has not run on a real board yet.
+**The display and the 1,024-point FFT both work in simulation.** Next are the parts that join them together. The design has not run on a real board yet.
 
 ## How it works
 
@@ -27,10 +28,11 @@ Low notes are on the left and high notes on the right. Taller bars are louder, a
 flowchart LR
     A[Audio input] --> B[Buffer and window] --> C[1,024-point FFT] --> D[64 bar heights] --> E[Bar display] --> F[VGA monitor]
     V[VGA timing] --> E
+    style C fill:#ff8800,stroke:#aa1100,color:#000000
     style E fill:#ff8800,stroke:#aa1100,color:#000000
 ```
 
-The orange block is finished. For now its bar heights come from a pre-calculated test tune.
+The orange blocks are finished. For now the bar heights come from a pre-calculated test tune.
 
 ## How it got here
 
@@ -47,9 +49,19 @@ The orange block is finished. For now its bar heights come from a pre-calculated
 - **One clock.** Everything is designed to run from 100 MHz with clock enables, so no signal ever crosses between clocks.
 - **Matched delays.** The colours come out one pixel late, so the sync signals are delayed to match.
 
+## The FFT
+
+It uses one butterfly 5,120 times, on a single 1,024 x 36-bit memory. Each butterfly takes 7 clock ticks: read two values, multiply, add and subtract, write both back, move on.
+
+The whole FFT takes 36,352 ticks out of about 2,097,000 between blocks of audio, so one butterfly is plenty. Every answer is halved after each pass, so nothing can overflow.
+
+I built it up in [small steps](fft_steps) first, starting with 8 samples worked out by hand.
+
 ## How it is tested
 
-The testbench acts as a monitor. It finds the picture from the sync pulses alone, works out what each pixel should be by a different method, and compares all 14.7 million visible pixels.
+**The FFT** is compared with a Python model, bit for bit. All 2,560 results from 5 test signals match exactly.
+
+The display testbench acts as a monitor. It finds the picture from the sync pulses alone, works out what each pixel should be by a different method, and compares all 14.7 million visible pixels.
 
 **My favourite bug so far:** I expected 2,328 wrong pixels and got 4,376. The extra 2,048 is 64 bars x 8 pixels x 4 frames, so exactly one row was missing from every bar. I had written `>` where I needed `>=`.
 
@@ -61,6 +73,8 @@ With Vivado 2018.3 on Windows (change the path at the top of the script if yours
 py -m pip install pillow
 py PythonVis.py 48
 ```
+
+To test the FFT, double-click `test_fft.bat`.
 
 Or with [GHDL](https://github.com/ghdl/ghdl):
 
@@ -74,7 +88,7 @@ ghdl -r --std=08 bar_display_tb -gN_FRAMES=4
 
 - [x] Bar display, in simulation
 - [x] [8-point practice FFT](fft_steps), in simulation
-- [ ] 1,024-point FFT, in simulation
+- [x] 1,024-point FFT, in simulation
 - [ ] Buffer, window and bar heights
 - [ ] Meet timing at 100 MHz
 - [ ] First picture on a real monitor
@@ -84,4 +98,4 @@ ghdl -r --std=08 bar_display_tb -gN_FRAMES=4
 
 ## Credits
 
-The testbenches, `vga_sync.vhd`, Python scripts and test data come from a starter kit written with Claude, which also helped me write `bar_display.vhd`.
+The testbenches, `vga_sync.vhd`, Python scripts and test data come from a starter kit written with Claude, which also helped me write `bar_display.vhd` and `fft.vhd`.
