@@ -32,9 +32,7 @@ architecture rtl of sample_buffer is
     signal sent    : integer range 0 to 1023 := 0;      -- how many have gone
 begin
     write_slot <= filling & to_unsigned(count, 10);     -- the tray being filled
-    -- YOUR PART: read_slot is the OTHER tray, at place "sent"
-    read_slot <= (not filling) & to_unsigned(sent, 10);
-	
+    read_slot  <= (not filling) & to_unsigned(sent, 10);    -- the other tray
 
     -- THE MEMORY: one side writes, the other side reads.
     process (clk)

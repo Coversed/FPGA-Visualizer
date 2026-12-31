@@ -1,5 +1,40 @@
 -- 1024-point FFT with one butterfly, used 5120 times.
 -- Loads 1024 samples in shuffled order, does 10 passes of butterflies, sends out 512 results.
+-- The FFT's memory, in a box of its own: 1024 slots of 36 bits. It answers one clock after it is asked.
+library ieee;
+use ieee.std_logic_1164.all;
+
+entity fft_memory is
+    port (
+        clk      : in  std_logic;
+        write_on : in  std_logic;                       -- 1 means write, 0 means only read
+        slot     : in  integer range 0 to 1023;
+        data_in  : in  std_logic_vector(35 downto 0);
+        data_out : out std_logic_vector(35 downto 0)
+    );
+end entity;
+
+architecture rtl of fft_memory is
+    -- Keep the box sealed, so Vivado cannot move its output register into the multipliers.
+    attribute keep_hierarchy : string;
+    attribute keep_hierarchy of rtl : architecture is "yes";
+
+    type ram_type is array (0 to 1023) of std_logic_vector(35 downto 0);
+    signal ram : ram_type := (others => (others => '0'));
+    attribute ram_style : string;
+    attribute ram_style of ram : signal is "block";     -- use a real memory block, not logic
+begin
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            if write_on = '1' then
+                ram(slot) <= data_in;
+            end if;
+            data_out <= ram(slot);
+        end if;
+    end process;
+end architecture;
+
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -24,14 +59,10 @@ architecture rtl of fft is
     signal count : integer range 0 to 1023 := 0;           -- which sample or result we are on
 
     -- The memory: 1024 slots, 36 bits each. re is bits 35 to 18, im is bits 17 to 0.
-    type ram_type is array (0 to 1023) of std_logic_vector(35 downto 0);
-    signal ram      : ram_type := (others => (others => '0'));
-    attribute ram_style : string;
-    attribute ram_style of ram : signal is "block";        -- use a real memory block, not logic
     signal ram_slot : integer range 0 to 1023;             -- which slot to use
     signal ram_we   : std_logic;                           -- 1 means write, 0 means only read
     signal ram_in   : std_logic_vector(35 downto 0);       -- what to write
-    signal ram_out  : std_logic_vector(35 downto 0) := (others => '0');   -- what was read
+    signal ram_out  : std_logic_vector(35 downto 0);       -- what was read
 
     -- The slot counter: which two slots this butterfly uses.
     signal half : integer range 1 to 512  := 1;            -- how far apart they are
@@ -70,15 +101,8 @@ architecture rtl of fft is
     end function;
 begin
     -- THE MEMORY. It answers one clock after it is asked.
-    process (clk)
-    begin
-        if rising_edge(clk) then
-            if ram_we = '1' then
-                ram(ram_slot) <= ram_in;
-            end if;
-            ram_out <= ram(ram_slot);
-        end if;
-    end process;
+    memory : entity work.fft_memory
+        port map (clk => clk, write_on => ram_we, slot => ram_slot, data_in => ram_in, data_out => ram_out);
 
     -- WHAT TO ASK THE MEMORY FOR, in each step.
     process (state, count, a, b, in_valid, in_sample, top_re, top_im, bot_re, bot_im)

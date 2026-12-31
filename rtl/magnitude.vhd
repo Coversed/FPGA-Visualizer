@@ -26,8 +26,7 @@ begin
             -- CLOCK 1: drop any minus signs. "abs" does that.
             if in_valid = '1' then
                 size_re <= unsigned(abs(re));
-                -- YOUR PART: do the same for size_im, using im
-				size_im <= unsigned(abs(im));
+                size_im <= unsigned(abs(im));
             end if;
             valid_1 <= in_valid;
 
