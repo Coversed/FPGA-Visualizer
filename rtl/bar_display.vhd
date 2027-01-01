@@ -7,6 +7,7 @@ entity bar_display is
     port (
         clk       : in  std_logic;
         pixel_ce  : in  std_logic;                  -- high for one clock per pixel
+		theme	  : in std_logic_vector(1 downto 0) := "00";
         x         : in  integer range 0 to 799;     -- from vga_sync
         y         : in  integer range 0 to 524;
         hsync_in  : in  std_logic;
@@ -25,8 +26,11 @@ end entity;
 architecture rtl of bar_display is
     signal pos     : integer range 0 to 9  := 0;   -- how far across the bar
     signal bar_num : integer range 0 to 63 := 0;   -- which bar
+	signal colour  : std_logic_vector(11 downto 0);
 begin
     bar <= bar_num;
+	colours : entity work.theme_colours
+		port map (theme => theme, y => y, colour => colour);
 
     process (clk)
     begin
@@ -50,28 +54,13 @@ begin
                 red   <= "0000";
                 green <= "0000";
                 blue  <= "0000";
-
-                -- The bar, in five fire colours
-                if x < 640 and y < 480 and pos < 8 and y >= 480 - level then
-                    if y < 96 then           -- top: light yellow
-                        red   <= "1111";
-                        green <= "1111";
-                        blue  <= "1010";
-                    elsif y < 192 then       -- gold
-                        red   <= "1111";
-                        green <= "1100";
-                    elsif y < 288 then       -- orange
-                        red   <= "1111";
-                        green <= "1000";
-                    elsif y < 384 then       -- red-orange
-                        red   <= "1111";
-                        green <= "0100";
-                    else                     -- bottom: dark red
-                        red   <= "1010";
-                        green <= "0001";
-                    end if;                  -- ends the colour zones
-                end if;                      -- ends the bar
-
+				
+				if x < 640 and y < 480 and pos < 8 and y >= 480 - level then
+			    red   <= colour(11 downto 8);
+                green <= colour(7 downto 4);
+                blue  <= colour(3 downto 0);
+				end if;	
+				
                 -- The white peak marker
                 if x < 640 and y < 480 and pos < 8 and y >= 480 - peak and y <= 482 - peak then
                     red   <= "1111";

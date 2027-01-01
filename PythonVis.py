@@ -1,8 +1,9 @@
 """Test bar_display.vhd and show the picture it draws.
 
 Put this file in the spectrum-visualiser-starter folder. Save your VHDL first, then either:
-    Command Prompt:  py show_bars.py        quick check, 4 frames, opens a picture
-                     py show_bars.py 48     full animation (needs: py -m pip install pillow)
+    Command Prompt:  py PythonVis.py            quick check, 4 frames, opens a picture
+                     py PythonVis.py 4 ocean    the same in another theme: fire, ocean, neon or sunset
+                     py PythonVis.py 48         full animation (needs: py -m pip install pillow)
     IDLE:            open this file and press F5
 You do not need to have Vivado open.
 """
@@ -20,12 +21,7 @@ VIVADO = Path(r"C:\Xilinx\Vivado\2018.3\bin")
 KIT = Path(__file__).resolve().parent
 BUILD = KIT / "quick_sim"               # everything this script makes goes in here
 WIDTH, HEIGHT = 640, 480
-
-
-def find_design():
-    """Vivado edits its own copy of bar_display.vhd, so use that one if it exists."""
-    copies = sorted(KIT.glob("*/*.srcs/sources_1/imports/**/rtl/bar_display.vhd"))
-    return copies[0] if copies else KIT / "rtl" / "bar_display.vhd"
+THEMES = {"fire": "00", "ocean": "01", "neon": "10", "sunset": "11"}    # the switch settings
 
 
 def run_tool(name, *args):
@@ -40,19 +36,22 @@ def run_tool(name, *args):
     return result.stdout
 
 
-def simulate(design, n_frames):
+def simulate(n_frames, theme):
     """Build the circuit with its testbench, run it, and return the simulator's messages."""
     testbench = (KIT / "tb" / "bar_display_tb.vhd").read_text()
     if "entity bar_display_tb" not in testbench or "monitor : process" not in testbench:
         sys.exit("tb/bar_display_tb.vhd is not the original testbench. Copy it from the starter zip.")
     testbench = re.sub(r"N_FRAMES : integer := \d+", "N_FRAMES : integer := %d" % n_frames, testbench)
+    testbench = testbench.replace("pixel_ce => pixel_ce, x => x, y => y, hsync_in",
+                                  'pixel_ce => pixel_ce, theme => "%s", x => x, y => y, hsync_in' % THEMES[theme])
     BUILD.mkdir(exist_ok=True)
     (BUILD / "tb_copy.vhd").write_text(testbench)
     if (BUILD / "frames.txt").exists():
         (BUILD / "frames.txt").unlink()
 
     print("Building...")
-    run_tool("xvhdl", KIT / "rtl" / "vga_sync.vhd", design,
+    run_tool("xvhdl", KIT / "rtl" / "vga_sync.vhd", KIT / "rtl" / "theme_colours.vhd",
+             KIT / "rtl" / "bar_display.vhd",
              KIT / "tb" / "display_vectors_pkg.vhd", BUILD / "tb_copy.vhd")
     run_tool("xelab", "work.bar_display_tb", "-s", "bars")
     print("Drawing %d frames..." % n_frames)
@@ -104,14 +103,15 @@ def main():
     n_frames = int(sys.argv[1]) if len(sys.argv) > 1 else 4
     if not 1 <= n_frames <= 48:
         sys.exit("Choose between 1 and 48 frames.")
+    theme = sys.argv[2].lower() if len(sys.argv) > 2 else "fire"
+    if theme not in THEMES:
+        sys.exit("Choose a theme: " + ", ".join(THEMES))
     if not VIVADO.is_dir():
         sys.exit("Cannot find Vivado at %s. Change the VIVADO line near the top." % VIVADO)
     if not (KIT / "tb").is_dir():
         sys.exit("Put this script in the spectrum-visualiser-starter folder, next to rtl and tb.")
 
-    design = find_design()
-    print("Testing", design)
-    messages = simulate(design, n_frames)
+    messages = simulate(n_frames, theme)
     verdict = re.search(r"(PASS|FAIL): .*", messages)
     print("\n" + (verdict.group(0) if verdict else "No PASS or FAIL. Simulator said:\n" + messages) + "\n")
 
