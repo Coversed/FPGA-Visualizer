@@ -1,0 +1,20 @@
+name: VHDL tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:      # adds a "Run workflow" button on GitHub
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install GHDL
+        run: sudo apt-get update && sudo apt-get install -y ghdl
+      - name: Run every test
+        run: bash scripts/run_tests.sh 48

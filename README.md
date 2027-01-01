@@ -12,8 +12,7 @@
 ![Language](https://img.shields.io/badge/language-VHDL-blue)
 ![Target](https://img.shields.io/badge/target-Artix--7%20(Basys%203)-lightgrey)
 ![Timing](https://img.shields.io/badge/timing-met%20at%20100%20MHz-brightgreen)
-![Display test](https://img.shields.io/badge/display%20test-passing-brightgreen)
-![FFT test](https://img.shields.io/badge/FFT%20test-2560%20of%202560-brightgreen)
+[![VHDL tests](https://github.com/Coversed/FPGA-Visualizer/actions/workflows/tests.yml/badge.svg)](https://github.com/Coversed/FPGA-Visualizer/actions/workflows/tests.yml)
 
 ## What it is
 
@@ -89,7 +88,7 @@ The first version had only 0.10 ns to spare. The slowest path was the bar moveme
 
 ## How it is tested
 
-Every circuit has its own test, and one more plays a tune through the whole chain.
+Every circuit in the sound-to-picture chain has its own test, and one more plays a tune through the whole chain. GitHub runs all 11 tests on every push, using GHDL, so the "VHDL tests" badge at the top is a live result.
 
 **The FFT** is compared with a Python model, bit for bit. All 2,560 results from 5 test signals match exactly.
 
@@ -108,12 +107,10 @@ py PythonVis.py 48
 
 To play the test tune through the whole chain, double-click `play_music.bat`. To build it for the real chip, double-click `build_chip.bat`. To test one circuit, use its `test_` file, such as `test_fft.bat`.
 
-Or with [GHDL](https://github.com/ghdl/ghdl):
+Or run every test with [GHDL](https://github.com/ghdl/ghdl), which is free, on Linux:
 
 ```
-ghdl -a --std=08 rtl/vga_sync.vhd rtl/bar_display.vhd tb/display_vectors_pkg.vhd tb/bar_display_tb.vhd
-ghdl -e --std=08 bar_display_tb
-ghdl -r --std=08 bar_display_tb -gN_FRAMES=4
+bash scripts/run_tests.sh
 ```
 
 ## Roadmap
