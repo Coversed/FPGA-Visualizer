@@ -8,6 +8,7 @@ entity top_basys3 is
     port (
         clk       : in  std_logic;                      -- 100 MHz from the board
         use_audio : in  std_logic;                      -- switch SW0: down = test sound, up = real audio
+	    theme     : in  std_logic_vector(1 downto 0);   -- switches SW2 and SW1: the colours
         vga_red   : out std_logic_vector(3 downto 0);
         vga_green : out std_logic_vector(3 downto 0);
         vga_blue  : out std_logic_vector(3 downto 0);
@@ -33,6 +34,7 @@ architecture rtl of top_basys3 is
     signal in_valid, test_valid, audio_valid    : std_logic;
     signal in_sample, test_sample, audio_sample : signed(17 downto 0);
     signal switch_1, switch_2 : std_logic := '0';
+    signal theme_1, theme_2   : std_logic_vector(1 downto 0) := "00";
     signal mclk, lrck, sclk   : std_logic;
     signal x          : integer range 0 to 799;
     signal y          : integer range 0 to 524;
@@ -56,6 +58,8 @@ begin
             -- The switch can move at any moment, so it goes through two registers first.
             switch_1 <= use_audio;
             switch_2 <= switch_1;
+			theme_1 <= theme;
+            theme_2 <= theme_1;
 
             -- Choose which sound to show.
             if switch_2 = '1' then
@@ -104,7 +108,7 @@ begin
         port map (clk => clk, pixel_ce => pixel_ce, x => x, y => y, hsync => hs, vsync => vs);
 
     display : entity work.bar_display
-        port map (clk => clk, pixel_ce => pixel_ce, x => x, y => y, hsync_in => hs, vsync_in => vs,
+        port map (clk => clk, pixel_ce => pixel_ce, theme => theme_2, x => x, y => y, hsync_in => hs, vsync_in => vs,
                   bar => bar, level => level, peak => peak,
                   red => vga_red, green => vga_green, blue => vga_blue,
                   hsync_out => vga_hsync, vsync_out => vga_vsync);

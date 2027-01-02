@@ -21,6 +21,9 @@ set_property -dict { PACKAGE_PIN R19 IOSTANDARD LVCMOS33 } [get_ports vga_vsync]
 
 # Switch SW0
 set_property -dict { PACKAGE_PIN V17 IOSTANDARD LVCMOS33 } [get_ports use_audio]
+# Switches SW1 and SW2: the colour theme
+set_property -dict { PACKAGE_PIN V16 IOSTANDARD LVCMOS33 } [get_ports {theme[0]}]
+set_property -dict { PACKAGE_PIN W16 IOSTANDARD LVCMOS33 } [get_ports {theme[1]}]
 
 # Pmod I2S2 audio adapter, plugged into socket JA
 set_property -dict { PACKAGE_PIN J1 IOSTANDARD LVCMOS33 } [get_ports spk_mclk]
